@@ -1,0 +1,34 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: banking
+      POSTGRES_DB: banking
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes: ["bank:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U banking"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  ollama:
+    image: ollama/ollama:latest
+    volumes: ["models:/root/.ollama"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  api:
+    build: .
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      DB_URL: jdbc:postgresql://db:5432/banking
+      OLLAMA_URL: http://ollama:11434
+    depends_on:
+      db: {condition: service_healthy}
+      ollama: {condition: service_healthy}
+volumes:
+  bank:
+  models:
